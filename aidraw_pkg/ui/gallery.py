@@ -13,7 +13,7 @@ from .theme import BG, MUTED
 
 
 class Gallery(ttk.Frame):
-    def __init__(self, parent):
+    def __init__(self, parent, repeat):
         super().__init__(parent)
         self.original = self.photo = self.redraw = self.viewer = None
         self.rows = {}
@@ -36,14 +36,21 @@ class Gallery(ttk.Frame):
         history_bar.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 4))
         ttk.Label(history_bar, text="生成历史").pack(side="left")
         ttk.Button(history_bar, text="刷新", style="Glass.TButton", command=self.load_history).pack(side="right")
+        self.running = False
+        self.actions = []
+        for label, same in (("一键复刻", True), ("再来一张", False)):
+            action = ttk.Button(history_bar, text=label, style="Glass.TButton",
+                                command=lambda fixed=same: repeat(fixed))
+            action.pack(side="right", padx=(0, 6))
+            self.actions.append(action)
         history_frame = ttk.Frame(right)
         history_frame.grid(row=3, column=0, columnspan=2, sticky="ew")
         history_frame.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(history_frame, columns=("time", "keywords", "mode", "size"),
                                  show="headings", height=6, selectmode="browse")
         for name, heading, width in (
-            ("time", "时间", 142), ("keywords", "关键词", 255),
-            ("mode", "提示词模式", 95), ("size", "尺寸", 108),
+            ("time", "时间", 142), ("keywords", "关键词", 150),
+            ("mode", "提示词模式", 95), ("size", "尺寸", 110),
         ):
             self.tree.heading(name, text=heading)
             self.tree.column(name, width=width, stretch=name == "keywords")
@@ -73,11 +80,19 @@ class Gallery(ttk.Frame):
         size = f'{row.get("width", "—")} × {row.get("height", "—")}'
         keywords = " ".join((row.get("keywords") or "").split())
         when = (row.get("time") or "").replace("T", " ")[:19]
-        item = self.tree.insert("", position, values=(when, keywords, MODE_NAMES.get(row.get("mode"), "—"), size))
+        mode = row.get("replay") or MODE_NAMES.get(row.get("mode"), "—")
+        item = self.tree.insert("", position, values=(when, keywords, mode, size))
         self.rows[item] = row
         return item
 
+    def set_running(self, running):
+        self.running = running
+        enabled = not running and self.selected_record() is not None
+        for action in self.actions:
+            action.configure(state="normal" if enabled else "disabled")
+
     def select_record(self, _=None):
+        self.set_running(self.running)
         selected = self.tree.selection()
         if not selected:
             self.record.show(None)
@@ -142,7 +157,7 @@ class Gallery(ttk.Frame):
         item = self.insert_record(row, 0)
         if self.viewer is not None and self.viewer.window.winfo_exists():
             self.viewer.append(row)
-        if self.follow_latest:
+        if self.follow_latest or row.get("replay"):
             self.tree.selection_set(item)
             self.tree.see(item)
             self.select_record()

@@ -39,7 +39,7 @@ class ReferencesTest(unittest.TestCase):
         images = (Path("a"), Path("b"))
         for paths, choice in ((images, pose), (images, None), ((), pose)):
             job = gen.Generation("test", None, 2, "raw", references=paths, pose=choice)
-            with patch.multiple(gen, upload_reference=unittest.mock.DEFAULT,
+            with patch.multiple(gen, snapshot=tuple, upload_reference=unittest.mock.DEFAULT,
                                 upload_image=unittest.mock.DEFAULT, request=unittest.mock.DEFAULT,
                                 wait_for_image=unittest.mock.DEFAULT, append_record=unittest.mock.DEFAULT) as api:
                 api["upload_reference"].side_effect = str

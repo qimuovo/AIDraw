@@ -68,6 +68,11 @@ class RecordPanel(ttk.Frame):
             width, height = row.get("width"), row.get("height")
             size = f"{width} × {height}" if width and height else ""
             detail = "  ·  ".join(part for part in (date, size) if part)
+            flags = [f"种子 {row['seed']}"] if "seed" in row else []
+            if row.get("cards"):
+                flags.append("随机抽卡")
+            if flags:
+                detail += "\n" + " · ".join(flags)
             prompt = row.get("prompt") or ""
         self.details.configure(text=detail)
         self.text.configure(state="normal")

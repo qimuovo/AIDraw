@@ -3,6 +3,7 @@ from tkinter import ttk
 
 from ..services.generation import Generation
 from ..services.ollama import MODE_NAMES
+from .creative import Cards, Templates
 from .record_view import select_to_copy
 from .reference import ReferencePicker
 
@@ -34,23 +35,34 @@ def text_box(parent, height):
 class Controls(ttk.Frame):
     def __init__(self, parent, selected_record, status, start, stop, open_output):
         super().__init__(parent, padding=(0, 0, 16, 0))
+        self.status = status
+        self.deck = ()
         self.kind = "文生图"
         self.mode = tk.StringVar(value=MODE_NAMES["light"])
         self.size = tk.StringVar(value="横图 · 2560 × 1440（2K）")
         self.limit = tk.StringVar(value="0")
+        self.seed = tk.StringVar()
+        self.sizes = SIZES.copy()
         self.saved_size = self.size.get()
         methods = ttk.Frame(self)
         methods.pack(fill="x", pady=(0, 7))
         self.kind_buttons = {}
         for kind in ("文生图", "图生图"):
-            button = ttk.Button(methods, text=kind, width=9,
+            button = ttk.Button(methods, text=kind, width=7,
                                 style="GlassAccent.TButton" if kind == self.kind else "Glass.TButton",
                                 command=lambda target=kind: self.switch_kind(target))
             button.pack(side="left", padx=(0, 6))
             self.kind_buttons[kind] = button
         self.source = ReferencePicker(self, selected_record, status)
-        self.prompt_label = ttk.Label(self, text="关键词或原始提示词")
-        self.prompt_label.pack(anchor="w")
+        self.tools = ttk.Frame(self)
+        self.tools.pack(fill="x")
+        self.prompt_label = ttk.Label(self.tools, text="提示词")
+        self.prompt_label.pack(side="left")
+        self.cards = ttk.Button(self.tools, text="随机抽卡", style="Glass.TButton",
+                                command=lambda: self.launch(Cards, self.set_cards))
+        self.cards.pack(side="right")
+        ttk.Button(self.tools, text="模板", width=5, style="Glass.TButton",
+                   command=lambda: self.launch(Templates, self.keywords)).pack(side="right", padx=5)
         self.keywords = text_box(self, 4)
         ttk.Label(self, text="提示词处理").pack(anchor="w")
         ttk.Combobox(self, textvariable=self.mode, values=tuple(MODE_KEYS),
@@ -60,13 +72,15 @@ class Controls(ttk.Frame):
         self.rewrite_text = text_box(self.rewrite_panel, 2)
         self.size_label = ttk.Label(self, text="输出尺寸")
         self.size_label.pack(anchor="w")
-        self.size_picker = ttk.Combobox(self, textvariable=self.size, values=tuple(SIZES), state="readonly")
+        self.size_picker = ttk.Combobox(self, textvariable=self.size, values=tuple(self.sizes), state="readonly")
         self.size_picker.pack(fill="x", pady=(3, 7))
         self.mode.trace_add("write", self.update_rewrite)
         row = ttk.Frame(self)
         row.pack(fill="x", pady=(2, 4))
-        ttk.Label(row, text="张数（0 = 连续）").pack(side="left")
-        ttk.Entry(row, textvariable=self.limit, width=6).pack(side="right")
+        ttk.Label(row, text="张数 (0 连续)").pack(side="left")
+        ttk.Entry(row, textvariable=self.limit, width=4).pack(side="left", padx=(5, 10))
+        ttk.Label(row, text="首张种子").pack(side="left")
+        ttk.Entry(row, textvariable=self.seed, width=18).pack(side="left", fill="x", expand=True, padx=(5, 0))
         buttons = ttk.Frame(self)
         buttons.pack(fill="x", pady=(6, 10))
         self.start_button = ttk.Button(buttons, text="开始生图", style="GlassAccent.TButton", command=start)
@@ -79,6 +93,17 @@ class Controls(ttk.Frame):
         self.prompt_view.configure(state="disabled")
         select_to_copy(self.prompt_view)
 
+    def launch(self, dialog, *args):
+        try:
+            dialog(self, *args)
+        except (ValueError, OSError) as error:
+            self.status(f"无法打开工具 · {error}")
+
+    def set_cards(self, deck):
+        self.deck = deck
+        self.cards.configure(text=f"抽卡 · {len(deck)} 项" if deck else "随机抽卡",
+                             style="GlassAccent.TButton" if deck else "Glass.TButton")
+
     def switch_kind(self, kind):
         if kind == self.kind:
             return
@@ -86,24 +111,49 @@ class Controls(ttk.Frame):
         self.kind = kind
         self.kind_buttons[kind].configure(style="GlassAccent.TButton")
         if kind == "图生图":
-            self.keywords.configure(height=3)
+            self.keywords.configure(height=2 if self.rewrite_panel.winfo_manager() else 3)
             self.saved_size = self.size.get()
-            self.source.pack(fill="x", before=self.prompt_label)
-            self.prompt_label.configure(text="编辑指令 · 用图 1、图 2 指定参考图")
-            self.size_picker.configure(values=(AUTO, *SIZES))
+            self.source.pack(fill="x", before=self.tools)
+            self.prompt_label.configure(text="编辑指令")
+            self.size_picker.configure(values=(AUTO, *self.sizes))
             self.size.set(AUTO)
         else:
             self.keywords.configure(height=4)
             self.source.pack_forget()
-            self.prompt_label.configure(text="关键词或原始提示词")
-            self.size_picker.configure(values=tuple(SIZES))
+            self.prompt_label.configure(text="提示词")
+            self.size_picker.configure(values=tuple(self.sizes))
             self.size.set(self.saved_size)
 
     def update_rewrite(self, *_):
+        if self.kind == "图生图":
+            self.keywords.configure(height=2 if self.mode.get() == MODE_NAMES["rewrite"] else 3)
         if self.mode.get() == MODE_NAMES["rewrite"]:
             self.rewrite_panel.pack(fill="x", before=self.size_label)
         else:
             self.rewrite_panel.pack_forget()
+
+    def fill(self, job, rewrite_request):
+        editing = bool(job.references or job.pose)
+        self.source.replace(job.references, job.names, job.pose)
+        self.switch_kind("图生图" if editing else "文生图")
+        self.sizes = SIZES.copy()
+        label = AUTO
+        if job.size:
+            w, h = job.size
+            label = next((k for k, v in SIZES.items() if v == job.size), f"历史尺寸 · {w} × {h}")
+            self.sizes[label] = job.size
+        self.size_picker.configure(values=(AUTO, *self.sizes) if editing else tuple(self.sizes))
+        self.size.set(label)
+        self.limit.set("1")
+        self.seed.set(str(job.seed))
+        self.mode.set(MODE_NAMES["raw"])
+        self.set_cards(())
+        self.rewrite_text.delete("1.0", "end")
+        self.rewrite_text.insert("1.0", rewrite_request or "")
+        self.keywords.delete("1.0", "end")
+        self.keywords.insert("1.0", job.base_prompt or job.final_prompt)
+        self.keywords.focus_set()
+        self.show_prompt("")
 
     def job(self):
         text = self.keywords.get("1.0", "end-1c")
@@ -129,7 +179,12 @@ class Controls(ttk.Frame):
         if mode == "rewrite" and not instructions:
             self.rewrite_text.focus_set()
             raise ValueError("请输入改写要求，再开始生图。")
-        return Generation(text, SIZES.get(self.size.get()), limit, mode, instructions, references, pose)
+        value = self.seed.get().strip()
+        if value and (not value.isdecimal() or len(value) > 20 or int(value) >= 2**64):
+            raise ValueError("首张种子请填 0 至 18446744073709551615 的整数，留空随机。")
+        return Generation(text, self.sizes.get(self.size.get()), limit, mode, instructions, references, pose,
+                          deck=self.deck,
+                          seed=int(value) if value else None, names=self.source.names if edit else ())
 
     def show_prompt(self, value):
         self.prompt_view.configure(state="normal")

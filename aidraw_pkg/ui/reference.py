@@ -76,6 +76,23 @@ class ReferencePicker(ttk.Frame):
         if selected:
             self.add(map(Path, selected))
 
+    @property
+    def names(self):
+        return tuple(item[2] for item in self.items)
+
+    def thumbnail(self, path, name):
+        with Image.open(path) as source:
+            preview = ImageOps.exif_transpose(source)
+            preview.thumbnail((50, 58), Image.Resampling.LANCZOS)
+            return path, ImageTk.PhotoImage(preview), name
+
+    def replace(self, paths, names, pose):
+        # Finish decoding before changing the current form.
+        self.items = [self.thumbnail(path, name) for path, name in zip(paths, names, strict=True)]
+        self.page = 0
+        self.drag = None
+        self.set_pose(pose)
+
     def add(self, paths):
         paths = list(dict.fromkeys(p for p in paths if p not in self.paths))
         if not paths:
@@ -84,13 +101,8 @@ class ReferencePicker(ttk.Frame):
         if len(paths) + len(self.items) + bool(self.pose) > MAX_REFERENCES:
             self.status(f"最多 {MAX_REFERENCES} 张参考图（含姿势），请减少选择数量。")
             return
-        added = []
         try:
-            for path in paths:
-                with Image.open(path) as source:
-                    preview = ImageOps.exif_transpose(source)
-                    preview.thumbnail((50, 58), Image.Resampling.LANCZOS)
-                    added.append((path, ImageTk.PhotoImage(preview)))
+            added = [self.thumbnail(path, path.name) for path in paths]
         except (OSError, ValueError) as error:
             self.status(f"无法打开参考图：{error}")
             return
@@ -113,7 +125,7 @@ class ReferencePicker(ttk.Frame):
             c.create_text(w/2, 32, text=hint, fill=MUTED)
             return
         self.pitch = (w-40)/5
-        for i, (_, photo) in enumerate(self.items):
+        for i, (_, photo, _) in enumerate(self.items):
             if i//5 != self.page:
                 continue
             x = 20 + i%5 * self.pitch
@@ -145,7 +157,7 @@ class ReferencePicker(ttk.Frame):
             self.status(f"剩余 {len(self.items)} 张参考图")
         else:
             self.drag = i
-            self.status(f"图 {i+1} · {self.items[i][0].name} · 拖到左右箭头可跨页移动")
+            self.status(f"图 {i+1} · {self.items[i][2]} · 拖到左右箭头可跨页移动")
 
     def motion(self, event):
         if self.drag is not None:
@@ -164,4 +176,4 @@ class ReferencePicker(ttk.Frame):
         self.items.insert(index, self.items.pop(start))
         self.page = index//5
         self.draw()
-        self.status(f"图 {index+1} · {self.items[index][0].name}")
+        self.status(f"图 {index+1} · {self.items[index][2]}")

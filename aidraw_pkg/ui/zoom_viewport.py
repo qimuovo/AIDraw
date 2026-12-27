@@ -3,6 +3,8 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
+from .tiles import TileLayer
+
 
 class ZoomViewport:
     def __init__(self, window, info):
@@ -16,10 +18,10 @@ class ZoomViewport:
         self.frame_timer = None
         self.quality_timer = None
         self.wheel_steps = 0.0
-        self.drag_position = None
         self.image_item = None
         self.image_rect = None
         self.canvas = tk.Canvas(self.window, background="#090a0c", highlightthickness=0)
+        self.tiles = TileLayer(self.canvas)
         self.canvas.grid(row=1, column=0, sticky="nsew")
         horizontal = ttk.Scrollbar(self.window, orient="horizontal",
                                    command=lambda *args: self.scroll("x", *args))
@@ -32,10 +34,10 @@ class ZoomViewport:
         self.canvas.bind("<MouseWheel>", self.wheel)
         self.canvas.bind("<ButtonPress-1>", lambda e: self.canvas.scan_mark(e.x, e.y))
         self.canvas.bind("<B1-Motion>", self.drag)
-        self.canvas.bind("<ButtonRelease-1>", self.finish_drag)
 
     def show(self, image):
         self.cancel_interaction()
+        self.tiles.clear()
         self.canvas.delete("all")
         self.image_item = None
         self.image_rect = None
@@ -44,6 +46,7 @@ class ZoomViewport:
         self.fit()
 
     def close(self):
+        self.tiles.clear()
         self.cancel_interaction()
         if self.pending is not None:
             self.window.after_cancel(self.pending)
@@ -79,52 +82,49 @@ class ZoomViewport:
         if self.image is not None and event.delta:
             self.fit_mode = False
             self.wheel_steps += event.delta / 120
-            self.schedule_interaction()
+            self.pointer = event.x, event.y
+            if self.frame_timer is None:
+                self.frame_timer = self.window.after(12, self.zoom_frame)
         return "break"
 
     def scroll(self, axis, *args):
-        if axis == "x":
-            self.canvas.xview(*args)
-        else:
-            self.canvas.yview(*args)
-        self.paint_visible(fast=True)
-        self.schedule_quality()
+        (self.canvas.xview if axis == "x" else self.canvas.yview)(*args)
+        self.paint_pan()
 
     def drag(self, event):
-        if self.image is None:
+        if self.image_rect:
+            self.canvas.scan_dragto(event.x, event.y, gain=1)
+            self.paint_pan()
+
+    def paint_pan(self):
+        if self.image_rect is None:
             return
-        self.drag_position = (event.x, event.y)
-        self.schedule_interaction()
+        if self.tiles.rect is None:
+            self.finish_zoom()
+        else:
+            self.tiles.paint()
 
-    def finish_drag(self, _):
-        if self.drag_position is not None and self.frame_timer is not None:
-            self.window.after_cancel(self.frame_timer)
-            self.interaction_frame()
-
-    def schedule_interaction(self):
-        if self.frame_timer is None:
-            self.frame_timer = self.window.after(20, self.interaction_frame)
-        self.schedule_quality()
-
-    def schedule_quality(self):
-        if self.quality_timer is not None:
-            self.window.after_cancel(self.quality_timer)
-        self.quality_timer = self.window.after(140, self.finish_interaction)
-
-    def interaction_frame(self):
+    def zoom_frame(self):
         self.frame_timer = None
         steps, self.wheel_steps = self.wheel_steps, 0.0
-        position, self.drag_position = self.drag_position, None
-        if position is not None:
-            self.canvas.scan_dragto(*position, gain=1)
-        if steps:
-            self.render(self.zoom * 1.25 ** max(-24, min(24, steps)), self.center(), fast=True)
-        else:
-            self.paint_visible(fast=True)
+        if not self.image_rect:
+            return
+        x, y, w, h = self.image_rect
+        px, py = self.pointer
+        anchor = ((self.canvas.canvasx(px)-x)/w, (self.canvas.canvasy(py)-y)/h)
+        self.render(self.zoom * 1.25 ** max(-24, min(24, steps)), anchor, fast=True)
+        if self.quality_timer is not None:
+            self.window.after_cancel(self.quality_timer)
+        self.quality_timer = self.window.after(105, self.finish_zoom)
 
-    def finish_interaction(self):
-        self.quality_timer = None
-        self.paint_visible()
+    def finish_zoom(self):
+        if self.quality_timer is not None:
+            self.window.after_cancel(self.quality_timer)
+            self.quality_timer = None
+        self.tiles.start(self.image, self.image_rect)
+        if self.image_item is not None:
+            self.canvas.delete(self.image_item)
+            self.image_item = self.photo = None
 
     def cancel_interaction(self):
         for timer in (self.frame_timer, self.quality_timer):
@@ -132,7 +132,6 @@ class ZoomViewport:
                 self.window.after_cancel(timer)
         self.frame_timer = self.quality_timer = None
         self.wheel_steps = 0.0
-        self.drag_position = None
 
     def fit(self):
         self.cancel_interaction()
@@ -156,14 +155,18 @@ class ZoomViewport:
         area_height = max(height, view_height)
         self.image_rect = ((area_width - width) // 2, (area_height - height) // 2, width, height)
         self.canvas.configure(scrollregion=(0, 0, area_width, area_height))
-        self.canvas.xview_moveto(max(0, center[0] - view_width / (2 * area_width)))
-        self.canvas.yview_moveto(max(0, center[1] - view_height / (2 * area_height)))
+        px, py = self.pointer if fast else (view_width / 2, view_height / 2)
+        x, y = self.image_rect[:2]
+        self.canvas.xview_moveto((x + width * center[0] - px) / area_width)
+        self.canvas.yview_moveto((y + height * center[1] - py) / area_height)
         self.info.configure(text=f"{self.zoom:.0%}   {self.image.width} × {self.image.height}")
-        self.paint_visible(fast)
+        if fast:
+            self.tiles.clear()
+            self.preview_zoom()
+        else:
+            self.finish_zoom()
 
-    def paint_visible(self, fast=False):
-        if self.image is None or self.image_rect is None:
-            return
+    def preview_zoom(self):
         x, y, width, height = self.image_rect
         span_x = int(self.canvas.canvasx(0))
         span_y = int(self.canvas.canvasy(0))
@@ -179,7 +182,7 @@ class ZoomViewport:
         box = ((left - x) * sx, (top - y) * sy,
                min(self.image.width, (right - x) * sx),
                min(self.image.height, (bottom - y) * sy))
-        method = Image.Resampling.BILINEAR if fast else Image.Resampling.LANCZOS
+        method = Image.Resampling.BILINEAR
         tile = self.image.resize((right - left, bottom - top), method, box=box)
         self.photo = ImageTk.PhotoImage(tile)
         if self.image_item is None:
