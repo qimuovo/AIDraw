@@ -1,9 +1,9 @@
 import json
 import re
 from collections import deque
-from pathlib import Path
+from ..config import ROOT
 
-HISTORY = Path(__file__).with_name("history.jsonl")
+HISTORY = ROOT / "history.jsonl"
 
 
 def prompt_key(text):

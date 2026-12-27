@@ -1,6 +1,6 @@
 import tkinter as tk
 
-from app_ui import App
+from aidraw_pkg.ui.main_window import App
 
 
 if __name__ == "__main__":

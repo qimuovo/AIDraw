@@ -4,18 +4,28 @@ from tkinter import ttk
 from PIL import Image
 
 
-def load_record_image(row, output):
+def record_image_path(row, output):
     image = row.get("image") or {}
     filename = image.get("filename")
     if not filename:
         return None
     try:
         path = (output.parent / image.get("subfolder", "") / filename).resolve()
-        if path.is_relative_to(output.resolve()):
-            with Image.open(path) as source:
-                return source.copy()
+        if path.is_relative_to(output.resolve()) and path.is_file():
+            return path
     except (OSError, ValueError, TypeError):
         pass
+    return None
+
+
+def load_record_image(row, output):
+    path = record_image_path(row, output)
+    if path is not None:
+        try:
+            with Image.open(path) as source:
+                return source.copy()
+        except (OSError, ValueError):
+            pass
     return None
 
 
