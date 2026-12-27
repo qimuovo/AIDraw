@@ -1,0 +1,104 @@
+# AIDraw
+
+AIDraw 是一个 Windows 桌面生图工具。它调用本机 ComfyUI 做文生图和图生图，也可以先用本机 Ollama 改写提示词，再把改写结果提交给 ComfyUI。界面支持连续生成、历史回看和图片缩放。
+
+## 1. 安装 AIDraw
+
+准备 Git 和 uv。如果尚未安装 uv，在 PowerShell 运行 `winget install --id astral-sh.uv -e`，完成后重新打开终端。[uv 安装说明](https://docs.astral.sh/uv/getting-started/installation/#winget)
+
+```powershell
+git clone https://github.com/qimuovo/AIDraw.git
+cd AIDraw
+uv venv --managed-python --python 3.13
+uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
+```
+
+uv 会在项目中创建 `.venv`，并在缺少 Python 3.13 时下载解释器。界面使用 Python 自带的 Tkinter，图片处理使用 `requirements.txt` 中的 Pillow。
+
+## 2. 配置 Ollama
+
+安装并启动 [Ollama for Windows](https://ollama.com/download/windows)。需要改写提示词时，下载 AIDraw 预设的 [Gemma 4 E4B Heretic Q4](https://ollama.com/igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M)（约 5.3 GB）。
+
+```powershell
+ollama pull igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M
+ollama list
+Invoke-RestMethod http://127.0.0.1:11434/api/version
+```
+
+AIDraw 会通过本地 API 启用思考模式，并从模型的最终回复读取 `{"prompt":"..."}`。只用「原样使用」模式时，可以跳过 Ollama 和 Gemma 的安装。
+
+如果想把 Ollama 模型放到 E 盘，在下载前设置 Windows 用户变量 `OLLAMA_MODELS=E:\Ollama\models`，然后从托盘退出并重新打开 Ollama。[Ollama 模型目录说明](https://docs.ollama.com/windows#changing-model-location)
+
+## 3. 配置 ComfyUI 并下载模型
+
+安装并打开 [Comfy Desktop](https://comfy.org/download)，启动本地 ComfyUI 实例。图生图工作流需要包含 `TextEncodeQwenImage21` 和 `QwenImage21Cache` 的 ComfyUI 版本，项目已在 ComfyUI 0.50.0 验证。
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8188/system_stats
+```
+
+在 Comfy Desktop 的设置里找到共享模型目录。手动或便携安装通常使用 `ComfyUI\models`。把下表中的文件放入该目录对应的子目录。只使用一种生成模式时，下载对应的一组文件即可。[ComfyUI 模型目录说明](https://docs.comfy.org/get_started/first_generation)
+
+### 文生图 · WinPic Krea 2 Turbo
+
+| 文件 | 子目录 |
+| --- | --- |
+| `winpic_int8_1.6.safetensors` · [WinPic v1.6 模型页](https://civitai.red/models/2789796/kera2winpicasianrealism?modelVersionId=3500175) · [归档页](https://civarchive.com/models/2789796?modelVersionId=3500175) | `diffusion_models` |
+| [`qwen3vl_4b_fp8_scaled.safetensors`](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) | `text_encoders` |
+| [`qwen_image_vae.safetensors`](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors) | `vae` |
+
+### 图生图 · Qwen-Image-2.1 Omni Turbo
+
+| 文件 | 子目录 |
+| --- | --- |
+| [`qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors`](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/main/qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors) | `diffusion_models` |
+| [`qwen3vl_8b_w4a8.safetensors`](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_w4a8.safetensors) | `text_encoders` |
+| [`qwen_image_2.1_vae_bf16.safetensors`](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors) | `vae` |
+| [`chatrlabs-omni-turbo-8step-fp32.safetensors`](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/resolve/main/chatrlabs-omni-turbo-8step-fp32.safetensors) | `loras` |
+
+图生图和文生图各自使用配套的编码器与 VAE。默认模型名已写入工作流，下载后请保留文件名。若 ComfyUI 列表还看不到新文件，刷新模型列表或重启当前实例。
+
+### 检查 AIDraw 的本地配置
+
+在 [`aidraw_pkg/config.py`](aidraw_pkg/config.py) 检查本地服务地址和输出目录。
+
+| 设置 | 默认值 |
+| --- | --- |
+| `OLLAMA` | `http://127.0.0.1:11434` |
+| `COMFY` | `http://127.0.0.1:8188` |
+| `OUTPUT` | `E:\Comfy-Desktop\ComfyUI-Shared\output\AIDraw` |
+
+如果 ComfyUI 使用了其他端口，修改 `COMFY`。把 `OUTPUT` 改成你实际的 **ComfyUI 输出目录下的 `AIDraw` 子目录**。保存节点由 ComfyUI 写文件，AIDraw 用这个路径读取历史图和打开输出目录。工作流随项目打包，AIDraw 会直接提交给本机 ComfyUI。
+
+## 4. 开始使用
+
+双击 `Start-AIDraw.cmd`，或在项目目录运行 `.\.venv\Scripts\python.exe aidraw.py`。
+
+### 文生图
+
+选择「文生图」，输入关键词或完整提示词，选择尺寸和张数，然后点「开始生图」。例如：`海边小镇，日出，湿润石板路，写实摄影`。默认使用 WinPic，尺寸为 2560 × 1440，采样 10 步。首次验证时可以用 1024 × 1024 和 1 张。
+
+### 图生图
+
+1. 切换到「图生图」。先选中一条生成历史，再点「使用选中历史图」，或点「上传图片」选本地文件。
+2. 在提示词里说明改哪里、保留什么。例如：`只把外套改成深蓝色，保留脸、姿势、背景和光线。`
+3. 选择尺寸，点「开始生图」。默认按参考图比例输出约 1 MP，使用 Qwen Omni 和 8 步 Turbo LoRA。
+
+参考图会复制成临时 PNG 发送到本机 ComfyUI，原图留在原处。
+
+### 提示词改写
+
+| 模式 | 用法 |
+| --- | --- |
+| 轻微改写 | 调整措辞和词序，保留原有内容与约束。 |
+| 适度扩充 | 保持原主体和风格，只补充少量光线、构图等细节。 |
+| 按要求改写 | 填写原提示词，再在「改写要求」里输入具体修改，例如「改成阴天，保留构图与主体」。 |
+| 原样使用 | 跳过 Ollama，直接把输入交给 ComfyUI。连续生成时仍会更换种子。 |
+
+前三种模式会将 Gemma 生成的提示词直接提交生图，「本轮提示词 JSON」显示实际提交的文本。改写时只向 Gemma 提供同组关键词最近两条提示词，全量历史用于本地查重。
+
+### 批量生成和历史
+
+- 张数填 `0` 会持续生成。点「停止循环」后，当前请求完成即停止提交新任务。
+- 历史记录保存在项目根目录的 `history.jsonl`。点一条记录会显示对应图片和实际提示词，提示词可以选中后按 `Ctrl+C` 复制。
+- 双击图片可放大查看。滚轮缩放，拖动平移，用左右箭头按钮或键盘方向键翻看历史图。
