@@ -94,7 +94,11 @@ class App:
         self.size = tk.StringVar(value="横图 · 2560 × 1440（2K）")
         self.limit = tk.StringVar(value="0")
         self.add_choice(left, "提示词处理", self.mode, tuple(MODE_KEYS))
-        self.add_choice(left, "输出尺寸", self.size, tuple(SIZES))
+        self.rewrite_panel = ttk.Frame(left)
+        ttk.Label(self.rewrite_panel, text="改写要求（必填）").pack(anchor="w")
+        self.rewrite_text = self.text_box(self.rewrite_panel, 3)
+        self.size_label = self.add_choice(left, "输出尺寸", self.size, tuple(SIZES))
+        self.mode.trace_add("write", self.update_rewrite_field)
         row = ttk.Frame(left)
         row.pack(fill="x", pady=(6, 4))
         ttk.Label(row, text="张数（0 = 连续）").pack(side="left")
@@ -163,8 +167,16 @@ class App:
 
     @staticmethod
     def add_choice(parent, label, variable, values):
-        ttk.Label(parent, text=label).pack(anchor="w")
+        caption = ttk.Label(parent, text=label)
+        caption.pack(anchor="w")
         ttk.Combobox(parent, textvariable=variable, values=values, state="readonly").pack(fill="x", pady=(4, 8))
+        return caption
+
+    def update_rewrite_field(self, *_):
+        if MODE_KEYS[self.mode.get()] == "rewrite":
+            self.rewrite_panel.pack(fill="x", before=self.size_label)
+        else:
+            self.rewrite_panel.pack_forget()
 
     def load_history(self):
         selected = self.tree.selection()
@@ -267,6 +279,8 @@ class App:
 
     def start(self):
         keywords = self.keywords.get("1.0", "end-1c")
+        mode = MODE_KEYS[self.mode.get()]
+        rewrite_request = self.rewrite_text.get("1.0", "end-1c").strip() if mode == "rewrite" else ""
         try:
             limit = int(self.limit.get())
             if not keywords.strip() or limit < 0:
@@ -274,19 +288,23 @@ class App:
         except ValueError:
             self.status.set("请输入关键词，张数填写 0 或正整数。")
             return
+        if mode == "rewrite" and not rewrite_request:
+            self.status.set("请输入改写要求，再开始生图。")
+            self.rewrite_text.focus_set()
+            return
         self.stop.clear()
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.status.set("正在检查本地服务")
-        args = (keywords, SIZES[self.size.get()], limit, MODE_KEYS[self.mode.get()])
+        args = (keywords, SIZES[self.size.get()], limit, mode, rewrite_request)
         self.worker = threading.Thread(target=self.run, args=args, daemon=True)
         self.worker.start()
 
-    def run(self, keywords, size, limit, mode):
+    def run(self, keywords, size, limit, mode, rewrite_request):
         def emit(event, value):
             self.events.put((event, value))
         try:
-            count = generate(keywords, size, limit, self.stop, emit, mode)
+            count = generate(keywords, size, limit, self.stop, emit, mode, rewrite_request)
             emit("done", f"已结束 · 本轮生成 {count} 张")
         except Exception as error:
             emit("done", f"已停止 · {error}")

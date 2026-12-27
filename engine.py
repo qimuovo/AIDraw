@@ -73,14 +73,21 @@ def graph(prompt_text, seed, resolution):
     return result
 
 
-MODE_NAMES = {"light": "轻微改写", "expand": "适度扩充", "raw": "原样使用"}
+MODE_NAMES = {"light": "轻微改写", "expand": "适度扩充", "rewrite": "按要求改写", "raw": "原样使用"}
 MODE_RULES = {
     "light": "Make a light rewrite. Keep all original concepts and constraints. Vary phrasing and word order only. Do not add objects, styles, scenery or visual attributes. Keep it concise.",
     "expand": "Keep the original keywords as the dominant subject and style. Add at most two restrained supporting visual details, such as light or framing, only where the user has left them unspecified. Do not add new subjects or change the intent.",
+    "rewrite": (
+        "Treat keywords as the source prompt and rewrite_request as instructions to edit it. "
+        "Apply all requested changes, removals and additions, even when they override the "
+        "source prompt. Preserve details outside the requested changes. Use previous prompts "
+        "only to avoid repeating earlier variants, not as a source of details. Return the "
+        "result as a self-contained prompt that can be sent directly to the image model."
+    ),
 }
 
 
-def new_prompt(keywords, recent, used, stop, mode):
+def new_prompt(keywords, recent, used, stop, mode, rewrite_request=""):
     for _ in range(5):
         if stop.is_set():
             return None
@@ -90,6 +97,8 @@ def new_prompt(keywords, recent, used, stop, mode):
             "previous_prompts": recent,
             "variation_id": secrets.token_hex(5),
         }
+        if mode == "rewrite":
+            context["rewrite_request"] = rewrite_request
         response = request(OLLAMA, "/api/chat", {
             "model": MODEL, "think": True, "stream": False,
             "keep_alive": 0, "format": SCHEMA,
@@ -98,9 +107,9 @@ def new_prompt(keywords, recent, used, stop, mode):
             "messages": [
                 {"role": "system", "content":
                  "Write exactly one image generation prompt. Return only a JSON object with one "
-                 "string field called prompt. Preserve the user's explicit words, subjects, style "
-                 "and constraints. Keep quoted text verbatim. " + MODE_RULES[mode] +
-                 " Use previous_prompts to vary the result. Do not include analysis, labels or numbering."},
+                 "string field called prompt. " + MODE_RULES[mode] +
+                 " Keep quoted text verbatim unless the selected edit asks to change it. "
+                 "Use previous_prompts to vary the result. Do not include analysis, labels or numbering."},
                 {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
             ],
         }, timeout=240)
@@ -134,7 +143,9 @@ def wait_for_image(job):
     raise RuntimeError(f"等待出图超过 30 分钟，请在 ComfyUI 查看任务 {job}。")
 
 
-def generate(keywords, resolution, limit, stop, emit, mode):
+def generate(keywords, resolution, limit, stop, emit, mode, rewrite_request=""):
+    if mode == "rewrite" and not rewrite_request.strip():
+        raise ValueError("请填写改写要求。")
     if mode != "raw":
         ollama = request(OLLAMA, "/api/show", {"model": MODEL})
         if True not in ollama.get("thinking", {}).get("values", []):
@@ -146,8 +157,9 @@ def generate(keywords, resolution, limit, stop, emit, mode):
         if mode == "raw":
             text = keywords
         else:
-            emit("status", f"第 {count + 1} 张 · Gemma 正在生成提示词")
-            text = new_prompt(keywords, list(recent), used, stop, mode)
+            action = "正在按要求改写提示词" if mode == "rewrite" else "正在生成提示词"
+            emit("status", f"第 {count + 1} 张 · Gemma {action}")
+            text = new_prompt(keywords, list(recent), used, stop, mode, rewrite_request)
         if text is None or stop.is_set():
             break
         if mode != "raw":
@@ -162,6 +174,8 @@ def generate(keywords, resolution, limit, stop, emit, mode):
         record = {"prompt": text, "keywords": keywords, "seed": seed,
                   "width": resolution[0], "height": resolution[1],
                   "image": image, "prompt_id": job, "mode": mode, "time": datetime.now().isoformat()}
+        if mode == "rewrite":
+            record["rewrite_request"] = rewrite_request
         append_record(record)
         emit("image", (count, record))
     return count
