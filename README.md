@@ -2,6 +2,8 @@
 
 AIDraw 是一个 Windows 桌面生图工具。它调用本机 ComfyUI 做文生图和图生图，也可以先用本机 Ollama 改写提示词，再把改写结果提交给 ComfyUI。界面支持连续生成、历史回看和图片缩放。
 
+![AIDraw 界面示例，展示生图设置、生成图片、提示词和历史列表](docs/images/aidraw.png)
+
 ## 1. 安装 AIDraw
 
 准备 Git 和 uv。如果尚未安装 uv，在 PowerShell 运行 `winget install --id astral-sh.uv -e`，完成后重新打开终端。[uv 安装说明](https://docs.astral.sh/uv/getting-started/installation/#winget)

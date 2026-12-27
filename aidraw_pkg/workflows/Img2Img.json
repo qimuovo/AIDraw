@@ -242,13 +242,13 @@
       ],
       "title": "编辑指令 · Qwen Image 2.1",
       "widgets_values": [
-        "只把画面中的主体改成深蓝色，保留形状、背景和光线。",
-        "low resolution, blurry, distorted, bad anatomy, ugly, amateur drawing, noise, extra limbs, extra fingers, poorly\ndrawn hands, jpeg artifacts, watermark, clothing inconsistencies",
+        "",
+        "",
         1024
       ],
       "widgets_values_named": {
-        "prompt": "只把画面中的主体改成深蓝色，保留形状、背景和光线。",
-        "negative_prompt": "low resolution, blurry, distorted, bad anatomy, ugly, amateur drawing, noise, extra limbs, extra fingers, poorly\ndrawn hands, jpeg artifacts, watermark, clothing inconsistencies",
+        "prompt": "",
+        "negative_prompt": "",
         "resolution": 1024
       }
     },

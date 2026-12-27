@@ -224,10 +224,10 @@
       ],
       "title": "正向提示词",
       "widgets_values": [
-        "text"
+        ""
       ],
       "widgets_values_named": {
-        "text": "text"
+        "text": ""
       }
     },
     {
