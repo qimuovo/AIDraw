@@ -2,6 +2,8 @@ import json
 
 from ..config import WORKFLOWS
 
+MAX_REFERENCES = 10
+
 WIDGETS = {
     "UNETLoader": ("unet_name", "weight_dtype"),
     "CLIPLoader": ("clip_name", "type", "device"),
@@ -49,9 +51,20 @@ def text_graph(prompt, seed, size):
     return graph, "9"
 
 
-def edit_graph(prompt, seed, size, reference):
+def edit_graph(prompt, seed, size, references):
     graph = compile_canvas("Img2Img.json")
-    graph["1"]["inputs"]["image"] = reference
+    if not 1 <= len(references) <= MAX_REFERENCES:
+        raise ValueError(f"图生图需要 1 至 {MAX_REFERENCES} 张参考图（含姿势）。")
+    graph["1"]["inputs"]["image"] = references[0]
+    # Keep the sizing branch connected to image 1. Each additional slot needs its own mask.
+    next_id = max(map(int, graph)) + 1
+    for index, filename in enumerate(references[1:], 2):
+        loader, rgba = str(next_id), str(next_id + 1)
+        graph[loader] = {"class_type": "LoadImage", "inputs": {"image": filename}}
+        graph[rgba] = {"class_type": "JoinImageWithAlpha",
+                       "inputs": {"image": [loader, 0], "alpha": [loader, 1]}}
+        graph["5"]["inputs"][f"images.image_{index}"] = [rgba, 0]
+        next_id += 2
     graph["5"]["inputs"]["prompt"] = prompt
     graph["14"]["inputs"]["seed"] = seed
     graph["16"]["inputs"]["filename_prefix"] = "AIDraw/Qwen_Omni_Img2Img"

@@ -6,7 +6,7 @@ from ..services.ollama import MODE_NAMES
 from .record_view import select_to_copy
 from .reference import ReferencePicker
 
-AUTO = "按参考图比例 · 约 1 MP"
+AUTO = "按图 1 比例 · 约 1 MP"
 SIZES = {
     "横图 · 1536 × 864": (1536, 864),
     "横图 · 1920 × 1080（1080p）": (1920, 1080),
@@ -86,12 +86,14 @@ class Controls(ttk.Frame):
         self.kind = kind
         self.kind_buttons[kind].configure(style="GlassAccent.TButton")
         if kind == "图生图":
+            self.keywords.configure(height=3)
             self.saved_size = self.size.get()
             self.source.pack(fill="x", before=self.prompt_label)
-            self.prompt_label.configure(text="图像编辑指令或原始提示词")
+            self.prompt_label.configure(text="编辑指令 · 用图 1、图 2 指定参考图")
             self.size_picker.configure(values=(AUTO, *SIZES))
             self.size.set(AUTO)
         else:
+            self.keywords.configure(height=4)
             self.source.pack_forget()
             self.prompt_label.configure(text="关键词或原始提示词")
             self.size_picker.configure(values=tuple(SIZES))
@@ -107,10 +109,14 @@ class Controls(ttk.Frame):
         text = self.keywords.get("1.0", "end-1c")
         mode = MODE_KEYS[self.mode.get()]
         edit = self.kind == "图生图"
-        reference = self.source.path if edit else None
+        references = self.source.paths if edit else ()
+        pose = self.source.pose if edit else None
         instructions = self.rewrite_text.get("1.0", "end-1c").strip() if mode == "rewrite" else ""
-        if edit and (reference is None or not reference.is_file()):
-            raise ValueError("图生图需要先选择一张历史图片或上传本地图片。")
+        if edit and not references and not pose:
+            raise ValueError("请添加参考图或选择姿势。")
+        for index, path in enumerate(references, 1):
+            if not path.is_file():
+                raise ValueError(f"图 {index} 已不存在，请重新添加。")
         try:
             limit = int(self.limit.get())
             if limit < 0:
@@ -123,7 +129,7 @@ class Controls(ttk.Frame):
         if mode == "rewrite" and not instructions:
             self.rewrite_text.focus_set()
             raise ValueError("请输入改写要求，再开始生图。")
-        return Generation(text, SIZES.get(self.size.get()), limit, mode, instructions, reference)
+        return Generation(text, SIZES.get(self.size.get()), limit, mode, instructions, references, pose)
 
     def show_prompt(self, value):
         self.prompt_view.configure(state="normal")

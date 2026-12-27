@@ -33,6 +33,9 @@ def prompt_context(keywords):
     for row in records():
         text = row["prompt"]
         used.add(prompt_key(text))
+        if row.get("base_prompt"):
+            text = row["base_prompt"]
+            used.add(prompt_key(text))
         if keyword_key(row.get("keywords") or "") == group:
             recent.append(text)
     return recent, used

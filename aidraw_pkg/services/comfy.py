@@ -11,8 +11,12 @@ from .http_client import request
 def upload_reference(path):
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
-        png = io.BytesIO()
-        image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB").save(png, "PNG")
+        return upload_image(image)
+
+
+def upload_image(image):
+    png = io.BytesIO()
+    image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB").save(png, "PNG")
     boundary = uuid.uuid4().hex
     basename = f"aidraw-reference-{boundary}.png"
     header = (

@@ -33,7 +33,7 @@ MODE_RULES = {
 }
 
 
-def new_prompt(keywords, recent, used, stop, mode, rewrite_request="", *, editing=False):
+def new_prompt(keywords, recent, used, stop, mode, rewrite_request="", *, reference_count=0):
     for _ in range(5):
         if stop.is_set():
             return None
@@ -43,12 +43,14 @@ def new_prompt(keywords, recent, used, stop, mode, rewrite_request="", *, editin
             "previous_prompts": recent,
             "variation_id": secrets.token_hex(5),
         }
+        if reference_count:
+            context["reference_count"] = reference_count
         if mode == "rewrite":
             context["rewrite_request"] = rewrite_request
         task = (
-            "Write an image editing instruction for a supplied reference photo. "
+            "Write an image editing instruction for the supplied images. Preserve all image numbers and roles exactly. "
             "State the changes and preserve unmentioned elements of the reference. "
-            if editing else "Write a standalone text-to-image prompt. "
+            if reference_count else "Write a standalone text-to-image prompt. "
         )
         response = request(OLLAMA, "/api/chat", {
             "model": MODEL, "think": True, "stream": False,
