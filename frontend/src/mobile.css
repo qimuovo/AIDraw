@@ -1,0 +1,118 @@
+@media (max-width: 850px) {
+  body .desktop {
+    display: none;
+  }
+  body .top {
+    height: 55px;
+    padding: 0 14px;
+  }
+  body .brand {
+    font-size: 18px;
+  }
+  body .top .cluster {
+    gap: 9px;
+  }
+  body nav {
+    position: fixed;
+    top: calc(100dvh - 62px - env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    background: #13141bf7;
+    border-top: 1px solid #ffffff12;
+    justify-content: space-evenly;
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding: 5px 0 env(safe-area-inset-bottom);
+  }
+  body nav a {
+    flex-direction: column;
+    flex: 1;
+    justify-content: center;
+    gap: 2px;
+    font-size: 12px;
+    position: relative;
+    padding: 3px;
+  }
+  nav b {
+    position: absolute;
+    left: 64%;
+    top: 2px;
+  }
+  body main {
+    padding: 12px 12px calc(86px + env(safe-area-inset-bottom));
+  }
+  body .studio,
+  body .detail {
+    display: flex;
+    flex-direction: column;
+  }
+  body .stage {
+    order: -1;
+  }
+  body .stage > section + section {
+    display: none;
+  }
+  body .panel {
+    padding: 13px;
+    border-radius: 16px;
+  }
+  body .screen {
+    min-height: clamp(210px, 33dvh, 410px);
+  }
+  body .stack {
+    gap: 12px;
+  }
+  body .modal {
+    top: auto;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 100%;
+    padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+  }
+  body .modal.wide {
+    width: 100%;
+  }
+  body .detail > img {
+    height: 43dvh;
+  }
+  body .masonry {
+    columns: 2;
+    column-gap: 9px;
+  }
+  body article {
+    margin-bottom: 9px;
+  }
+  body button,
+  body .btn {
+    padding: 8px;
+    min-height: 39px;
+  }
+  body .actions {
+    gap: 5px;
+    font-size: 13px;
+  }
+  body .actions svg {
+    width: 15px;
+  }
+  body .submit {
+    position: sticky;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    background: #14141cee;
+    padding: 6px 0;
+    z-index: 3;
+  }
+  body input,
+  body textarea,
+  body select {
+    font-size: 16px;
+  }
+  body .filters input {
+    max-width: none;
+  }
+  body .filters select {
+    max-width: 42%;
+  }
+  body .toast {
+    width: max-content;
+  }
+}
