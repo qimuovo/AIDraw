@@ -1,0 +1,29 @@
+{
+  "name": "aidraw-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "vue": "^3.5",
+    "pinia": "^3",
+    "vue-router": "^4",
+    "axios": "^1",
+    "photoswipe": "^5",
+    "konva": "^10",
+    "lucide-vue-next": "^0.562",
+    "reka-ui": "^2"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "typescript": "^5.9",
+    "@vitejs/plugin-vue": "^6",
+    "vue-tsc": "^3",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4",
+    "prettier": "^3",
+    "playwright": "^1.56"
+  }
+}

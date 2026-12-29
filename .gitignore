@@ -5,3 +5,11 @@ __pycache__/
 /output/
 /outputs/
 /.aidraw/
+
+/data/
+/backend/.venv/
+/frontend/node_modules/
+/frontend/dist/
+.env
+.pytest_cache/
+*.tsbuildinfo

@@ -1,0 +1,7 @@
+[project]
+name="aidraw"
+version="2.0.0"
+requires-python=">=3.13,<3.14"
+dependencies=["fastapi","uvicorn[standard]","sqlalchemy>=2","alembic","python-multipart","pillow>=11","httpx","python-dotenv","qrcode"]
+[dependency-groups]
+dev=["pytest","ruff"]
