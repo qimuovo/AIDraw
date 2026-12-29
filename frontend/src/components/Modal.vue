@@ -8,14 +8,14 @@ import {
   DialogClose,
 } from "reka-ui";
 import { X } from "lucide-vue-next";
-defineProps<{ title: string }>();
+defineProps<{ title: string; wide?: boolean }>();
 defineEmits(["close"]);
 </script>
 <template>
   <DialogRoot :open="true" @update:open="$emit('close')"
     ><DialogPortal
       ><DialogOverlay class="shade" /><DialogContent
-        class="modal"
+        class="modal" :class="{wide}"
         :aria-describedby="undefined"
         @open-auto-focus.prevent
         ><header class="line">

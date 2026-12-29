@@ -85,7 +85,7 @@ def run():
                 )
             job = Job.model_validate(row.parameters)
 
-            def notify(message, prompt=""):
+            def notify(message, prompt="", id=id, stop=stop):
                 live[id] = prompt
                 if not stop.is_set():
                     update(id, message=message)

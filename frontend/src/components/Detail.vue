@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick } from "vue";
 import { Trash2, ImagePlus } from "lucide-vue-next";
 import { useStudio, img, api } from "../store";
 import Modal from "./Modal.vue";
@@ -8,6 +8,12 @@ import { zoom } from "../zoom";
 const s = useStudio(),
   p = computed(() => s.detail!),
   g = computed(() => p.value.generation);
+async function fullscreen() {
+  const active = p.value;
+  s.detail = undefined;
+  await nextTick();
+  zoom(s.recent, active, (id) => s.open(id));
+}
 async function remove() {
   if (
     !confirm(
@@ -25,9 +31,9 @@ async function remove() {
 }
 </script>
 <template>
-  <Modal title="作品详情" class="wide" @close="s.detail = undefined">
+  <Modal title="作品详情" wide @close="s.detail = undefined">
     <div class="detail">
-      <img :src="img(p.id)" @click="zoom(s.recent, p)" />
+      <img :src="img(p.id)" @click="fullscreen" />
       <div class="stack">
         <Actions :p="p" />
         <small
@@ -48,9 +54,7 @@ async function remove() {
               {{ g.parameters.advanced.scheduler }} · 降噪
               {{ g.parameters.advanced.denoise }}
             </p>
-            <p v-for="(v, k) in g.parameters.cards">
-              {{ k }} · {{ v }}
-            </p>
+            <p v-for="(v, k) in g.parameters.cards">{{ k }} · {{ v }}</p>
           </details>
           <small
             >{{ g.parameters.kind === "edit" ? "Qwen Omni" : "WinPic" }} · 种子

@@ -1,9 +1,13 @@
 import PhotoSwipe from "photoswipe";
 import "photoswipe/style.css";
 import { type Picture, img } from "./store";
-export function zoom(rows: Picture[], p: Picture) {
+export function zoom(
+  rows: Picture[],
+  p: Picture,
+  onClose?: (id: number) => void,
+) {
   const data = rows.some((r) => r.id === p.id) ? rows : [p];
-  new PhotoSwipe({
+  const viewer = new PhotoSwipe({
     dataSource: data.map((r) => ({
       src: img(r.id),
       width: r.width,
@@ -14,5 +18,8 @@ export function zoom(rows: Picture[], p: Picture) {
     loop: false,
     maxZoomLevel: 6,
     showHideAnimationType: "none",
-  }).init();
+  });
+  if (onClose)
+    viewer.on("destroy", () => onClose(data[viewer.currIndex]?.id ?? p.id));
+  viewer.init();
 }

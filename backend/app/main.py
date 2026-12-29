@@ -21,6 +21,9 @@ from .services.http_client import request
 
 def address():
     try:
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if ip.startswith(("192.168.", "10.")):
+                return "http://" + ip + ":8000"
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("192.0.2.1", 80))
             return "http://" + s.getsockname()[0] + ":8000"
@@ -81,7 +84,11 @@ def listing():
             )
             for r in c.execute(
                 tasks.select()
-                .order_by(tasks.c.finished_at.is_not(None), tasks.c.id.desc())
+                .order_by(
+                    tasks.c.finished_at.is_not(None),
+                    tasks.c.status == "queued",
+                    tasks.c.id.desc(),
+                )
                 .limit(200)
             ).mappings()
         ]

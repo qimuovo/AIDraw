@@ -35,7 +35,9 @@ def with_triggers(text, stack):
                 continue
             seen.add(word.casefold())
             if not re.search(
-                r"(?<![a-z0-9_])" + re.escape(word) + r"(?![a-z0-9_])", text, re.IGNORECASE
+                r"(?<![a-z0-9_])" + re.escape(word) + r"(?![a-z0-9_])",
+                text,
+                re.IGNORECASE,
             ):
                 extra.append(word)
     return ", ".join([*extra, text]) if extra else text

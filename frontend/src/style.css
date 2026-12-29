@@ -422,7 +422,7 @@ main {
 }
 .detail {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
   gap: 20px;
 }
 .detail > img {
