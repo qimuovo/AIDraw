@@ -2,8 +2,10 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..services.generation import Generation
+from ..services.loras import saved_stack
 from ..services.ollama import MODE_NAMES
 from .creative import Cards, Templates
+from .lora_manager import LoraManager
 from .record_view import select_to_copy
 from .reference import ReferencePicker
 
@@ -53,6 +55,13 @@ class Controls(ttk.Frame):
                                 command=lambda target=kind: self.switch_kind(target))
             button.pack(side="left", padx=(0, 6))
             self.kind_buttons[kind] = button
+        self.lora_button = ttk.Button(methods, command=lambda: self.launch(LoraManager, self.loras, self.set_loras))
+        self.lora_button.pack(side="right")
+        try:
+            self.set_loras(saved_stack())
+        except (OSError, TypeError, ValueError) as error:
+            self.set_loras(())
+            status(f"LoRA 配置读取失败 · {error}")
         self.source = ReferencePicker(self, selected_record, status)
         self.tools = ttk.Frame(self)
         self.tools.pack(fill="x")
@@ -99,6 +108,12 @@ class Controls(ttk.Frame):
         except (ValueError, OSError) as error:
             self.status(f"无法打开工具 · {error}")
 
+    def set_loras(self, stack):
+        self.loras = stack
+        active = sum(item.active for item in stack)
+        self.lora_button.configure(text=f"LoRA · {active}" if active else "LoRA 管理",
+                                   style="GlassAccent.TButton" if active else "Glass.TButton")
+
     def set_cards(self, deck):
         self.deck = deck
         self.cards.configure(text=f"抽卡 · {len(deck)} 项" if deck else "随机抽卡",
@@ -111,6 +126,7 @@ class Controls(ttk.Frame):
         self.kind = kind
         self.kind_buttons[kind].configure(style="GlassAccent.TButton")
         if kind == "图生图":
+            self.lora_button.pack_forget()
             self.keywords.configure(height=2 if self.rewrite_panel.winfo_manager() else 3)
             self.saved_size = self.size.get()
             self.source.pack(fill="x", before=self.tools)
@@ -118,6 +134,7 @@ class Controls(ttk.Frame):
             self.size_picker.configure(values=(AUTO, *self.sizes))
             self.size.set(AUTO)
         else:
+            self.lora_button.pack(side="right")
             self.keywords.configure(height=4)
             self.source.pack_forget()
             self.prompt_label.configure(text="提示词")
@@ -148,6 +165,8 @@ class Controls(ttk.Frame):
         self.seed.set(str(job.seed))
         self.mode.set(MODE_NAMES["raw"])
         self.set_cards(())
+        if not editing:
+            self.set_loras(job.loras)
         self.rewrite_text.delete("1.0", "end")
         self.rewrite_text.insert("1.0", rewrite_request or "")
         self.keywords.delete("1.0", "end")
@@ -183,7 +202,7 @@ class Controls(ttk.Frame):
         if value and (not value.isdecimal() or len(value) > 20 or int(value) >= 2**64):
             raise ValueError("首张种子请填 0 至 18446744073709551615 的整数，留空随机。")
         return Generation(text, self.sizes.get(self.size.get()), limit, mode, instructions, references, pose,
-                          deck=self.deck,
+                          deck=self.deck, loras=() if edit else self.loras,
                           seed=int(value) if value else None, names=self.source.names if edit else ())
 
     def show_prompt(self, value):

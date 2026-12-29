@@ -42,11 +42,23 @@ def compile_canvas(filename):
     return graph
 
 
-def text_graph(prompt, seed, size):
+def text_graph(prompt, seed, size, loras=()):
     graph = compile_canvas("WinPic-Krea2-Turbo.json")
     graph["4"]["inputs"]["text"] = prompt
     graph["6"]["inputs"].update(width=size[0], height=size[1])
-    graph["7"]["inputs"]["seed"] = seed
+    sampler = graph["7"]["inputs"]
+    sampler["seed"] = seed
+    next_id = max(map(int, graph)) + 1
+    for item in loras:
+        if not item.active:
+            continue
+        node = str(next_id)
+        graph[node] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {"model": sampler["model"], "lora_name": item.name, "strength_model": item.weight},
+        }
+        sampler["model"] = [node, 0]
+        next_id += 1
     graph["9"]["inputs"]["filename_prefix"] = "AIDraw/WinPic_Krea2"
     return graph, "9"
 

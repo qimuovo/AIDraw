@@ -4,6 +4,7 @@ from ..config import OUTPUT
 from ..pose import Pose
 from ..storage.assets import resolve
 from .generation import Generation
+from .loras import decode
 
 
 def restore(row, same_seed, locate):
@@ -28,7 +29,8 @@ def restore(row, same_seed, locate):
     return Generation(row.get("keywords") or row["prompt"], tuple(dims) if dims else None,
                       1, "raw", references=paths, pose=pose,
                       final_prompt=row["prompt"], seed=row.get("seed") if same_seed else None,
-                      names=tuple(names), base_prompt=row.get("base_prompt"))
+                      names=tuple(names), base_prompt=row.get("base_prompt"),
+                      loras=decode(row.get("loras", ())) if not paths and not pose else ())
 
 
 def find_legacy(name, locate):

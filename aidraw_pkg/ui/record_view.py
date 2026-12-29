@@ -69,6 +69,9 @@ class RecordPanel(ttk.Frame):
             size = f"{width} × {height}" if width and height else ""
             detail = "  ·  ".join(part for part in (date, size) if part)
             flags = [f"种子 {row['seed']}"] if "seed" in row else []
+            active = sum(1 for item in row.get("loras", ()) if item.get("enabled") and item.get("weight"))
+            if active:
+                flags.append(f"LoRA × {active}")
             if row.get("cards"):
                 flags.append("随机抽卡")
             if flags:

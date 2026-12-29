@@ -7,6 +7,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from aidraw_pkg.ui.main_window import App
+from aidraw_pkg.services.loras import Lora, encode
 from aidraw_pkg.pose import PRESETS, Pose
 from aidraw_pkg.services.ollama import MODE_NAMES
 from aidraw_pkg.storage import assets
@@ -17,9 +18,12 @@ class RestoreFormTest(unittest.TestCase):
         root = tk.Tk()
         self.addCleanup(root.destroy)
         root.withdraw()
-        with patch("aidraw_pkg.ui.gallery.records", return_value=[]):
+        with patch("aidraw_pkg.ui.gallery.records", return_value=[]), \
+                patch("aidraw_pkg.ui.controls.saved_stack", return_value=()):
             app = App(root)
         form = app.controls
+        stack = (Lora("demo.safetensors", 0.5, True, "ink"),)
+        form.set_loras(stack)
         with TemporaryDirectory() as tmp, patch.object(assets, "ASSETS", Path(tmp)):
             src = Path(tmp) / "src.png"
             Image.new("RGB", (64, 64), "orange").save(src)
@@ -39,6 +43,7 @@ class RestoreFormTest(unittest.TestCase):
                 self.assertEqual((job.seed, job.limit, job.mode), (0, 1, "raw"))
                 self.assertEqual(job.names, ("original.png",))
                 self.assertEqual(job.pose, pose)
+                self.assertEqual(job.loras, ())
                 self.assertIsNone(job.size)
                 form.keywords.insert("end", " sky")
                 form.seed.set("")
@@ -55,4 +60,10 @@ class RestoreFormTest(unittest.TestCase):
                 start.assert_not_called()
                 job = form.job()
                 self.assertEqual((job.keywords, job.size, job.seed), ("tree", (1376, 768), 12))
-                self.assertFalse(job.references or job.pose)
+                self.assertFalse(job.references or job.pose or job.loras)
+                app.gallery.add_image(dict(prompt="ink, tree", base_prompt="tree", seed=1,
+                                           width=512, height=512, loras=encode(stack)))
+                app.gallery.actions[0].invoke()
+                start.assert_not_called()
+                self.assertEqual(form.job().loras, stack)
+                self.assertEqual(form.job().keywords, "tree")

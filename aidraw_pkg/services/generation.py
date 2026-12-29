@@ -11,6 +11,7 @@ from ..storage.history import append_record, prompt_context, prompt_key
 from .comfy import upload_image, upload_reference, wait_for_image
 from .creative import combine, draw
 from .http_client import request
+from .loras import Lora, encode, verify, with_triggers
 from .ollama import ensure_thinking, new_prompt
 from .workflows import MAX_REFERENCES, edit_graph, text_graph
 
@@ -29,14 +30,20 @@ class Generation:
     seed: int | None = None
     names: tuple = ()
     base_prompt: str | None = None
+    loras: tuple[Lora, ...] = ()
 
 
 def prepare(job, stop, emit):
     if len(job.references) + bool(job.pose) > MAX_REFERENCES:
         raise ValueError("参考图过多，请移除一张图片或关闭姿势。")
+    if job.loras and (job.references or job.pose):
+        raise ValueError("文生图 LoRA 不适用于图生图。")
+    verify(job.loras)
     assets = snapshot(job.references)
     references = []
     metadata = {"requested_size": job.size}
+    if job.loras:
+        metadata["loras"] = encode(job.loras)
     if assets:
         metadata["assets"] = [path.name for path in assets]
         metadata["reference_names"] = list(job.names or [path.name for path in job.references])
@@ -77,6 +84,7 @@ def prompts(job, stop, emit):
             recent.append(text)
             used.add(prompt_key(text))
         base = text
+        text = with_triggers(base, job.loras)
         if job.pose:
             text += "\n" + job.pose.instruction(len(job.references) + 1)
         yield text, base, picks
@@ -98,7 +106,7 @@ def generate(job, stop, emit):
         if references:
             graph, output_node = edit_graph(text, seed, job.size, references)
         else:
-            graph, output_node = text_graph(text, seed, job.size)
+            graph, output_node = text_graph(text, seed, job.size, job.loras)
         if job.seed is not None:
             # A distinct save node input prevents ComfyUI reusing a cached filename.
             graph[output_node]["inputs"]["filename_prefix"] += "_replay_" + secrets.token_hex(4)
@@ -113,7 +121,7 @@ def generate(job, stop, emit):
             "width": metadata.get("width", fallback[0]), "height": metadata.get("height", fallback[1]),
             "image": image, "prompt_id": prompt_id, "mode": job.mode, "time": datetime.now().isoformat(),
         }
-        if job.pose and base:
+        if (job.pose or job.loras) and base:
             record["base_prompt"] = base
         if picks:
             record["cards"] = dict(zip((k for k, _ in job.deck), picks))
