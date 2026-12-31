@@ -6,6 +6,10 @@
     height: 55px;
     padding: 0 14px;
   }
+  body .logo {
+    width: 34px;
+    height: 34px;
+  }
   body .brand {
     font-size: 18px;
   }
@@ -14,10 +18,11 @@
   }
   body nav {
     position: fixed;
-    top: calc(100dvh - 62px - env(safe-area-inset-bottom));
+    bottom: 0;
+    z-index: 20;
     left: 0;
     right: 0;
-    background: #13141bf7;
+    background: #10171dfc;
     border-top: 1px solid #ffffff12;
     justify-content: space-evenly;
     height: calc(62px + env(safe-area-inset-bottom));
@@ -56,7 +61,7 @@
     border-radius: 16px;
   }
   body .screen {
-    min-height: clamp(210px, 33dvh, 410px);
+    min-height: clamp(210px, 33svh, 410px);
   }
   body .stack {
     gap: 12px;
@@ -76,7 +81,6 @@
     height: 43dvh;
   }
   body .masonry {
-    columns: 2;
     column-gap: 9px;
   }
   body article {
@@ -97,7 +101,7 @@
   body .submit {
     position: sticky;
     bottom: calc(62px + env(safe-area-inset-bottom));
-    background: #14141cee;
+    background: #10171dee;
     padding: 6px 0;
     z-index: 3;
   }

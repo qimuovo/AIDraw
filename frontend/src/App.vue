@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import {
   Sparkles,
   Images,
@@ -11,6 +11,13 @@ import {
 import { api, useStudio, toast } from "./store";
 import Modal from "./components/Modal.vue";
 import Detail from "./components/Detail.vue";
+const mobile = matchMedia("(max-width: 850px)");
+const compact = ref(mobile.matches);
+function resize() {
+  compact.value = mobile.matches;
+}
+mobile.addEventListener("change", resize);
+onUnmounted(() => mobile.removeEventListener("change", resize));
 const s = useStudio(),
   online = ref(false),
   qr = ref(false);
@@ -47,22 +54,22 @@ onMounted(() => {
 </script>
 <template>
   <header class="top">
-    <div class="brand">
-      <span class="logo"><Sparkles /></span>AIDraw
-    </div>
-    <nav>
-      <RouterLink
-        v-for="[path, name, icon] in links"
-        :key="path"
-        :to="path"
-        :class="{ desktop: path === '/library' }"
-        @click="s.pick = false"
-        ><component :is="icon" />{{ name
-        }}<b v-if="path === '/tasks' && s.active.length">{{
-          s.active.length
-        }}</b></RouterLink
-      >
-    </nav>
+    <div class="brand"><img src="/logo.png" alt="" class="logo" />AIDraw</div>
+    <Teleport to="body" :disabled="!compact"
+      ><nav>
+        <RouterLink
+          v-for="[path, name, icon] in links"
+          :key="path"
+          :to="path"
+          :class="{ desktop: path === '/library' }"
+          @click="s.pick = false"
+          ><component :is="icon" />{{ name
+          }}<b v-if="path === '/tasks' && s.active.length">{{
+            s.active.length
+          }}</b></RouterLink
+        >
+      </nav></Teleport
+    >
     <div class="cluster">
       <small><i :class="{ ok: status.comfy }" />ComfyUI</small
       ><small><i :class="{ ok: status.ollama }" />Ollama</small

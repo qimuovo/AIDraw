@@ -3,8 +3,8 @@
 :root {
   color-scheme: dark;
   --line: #ffffff14;
-  --accent: #b7b4ff;
-  --panel: #17181ed9;
+  --accent: #92c7eb;
+  --panel: #14191ed9;
   font:
     14px/1.55 Inter,
     "Microsoft YaHei UI",
@@ -14,7 +14,7 @@
 }
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 25% -15%, #22213888, transparent 54%);
+  background: radial-gradient(ellipse at 25% -15%, #15314a80, transparent 54%);
   min-height: 100dvh;
 }
 button,
@@ -71,9 +71,9 @@ button:hover,
 .tabs button.on,
 nav .router-link-active,
 button.on {
-  background: #a4a4ff1a;
-  color: #c3c1ff;
-  border-color: #adabff44;
+  background: #70b5e51c;
+  color: #a6d5f6;
+  border-color: #7eb7df44;
 }
 button:disabled {
   opacity: 0.4;
@@ -88,7 +88,7 @@ label select {
 input[type="checkbox"],
 input[type="range"],
 progress {
-  accent-color: #adaaff;
+  accent-color: #76b3df;
   vertical-align: middle;
 }
 input[type="checkbox"] {
@@ -107,7 +107,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 1px solid #9c9bf5;
+  outline: 1px solid #609ecb;
 }
 label {
   color: #cbd0dc;
@@ -181,7 +181,7 @@ hr {
   height: 70px;
   justify-content: space-between;
   padding: 0 4vw;
-  background: #0f1016d9;
+  background: #0d1217ed;
   backdrop-filter: blur(22px);
   border-bottom: 1px solid var(--line);
   position: sticky;
@@ -195,16 +195,10 @@ hr {
   gap: 11px;
 }
 .logo {
-  background: linear-gradient(145deg, #c4c2ff, #8784e2);
-  border-radius: 11px;
-  height: 34px;
-  width: 34px;
-  justify-content: center;
-  color: #181634;
-}
-.logo svg {
-  width: 21px;
-  height: 21px;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px #488ac029);
 }
 .top .cluster {
   gap: 18px;
@@ -284,14 +278,14 @@ main {
   font-size: 13px;
 }
 .primary {
-  color: #121226;
-  background: linear-gradient(105deg, #bfbdff, #9898fa);
+  color: #091e30;
+  background: linear-gradient(105deg, #a3d3f3, #6ca6d2);
   font-weight: 650;
-  border-color: #c0baff66;
+  border-color: #b7ddf966;
 }
 .primary:hover {
-  background: #cfcdff;
-  color: #111224;
+  background: #b7def5;
+  color: #0a1d2a;
 }
 .submit {
   display: flex;
@@ -347,7 +341,7 @@ main {
   cursor: pointer;
 }
 .chosen {
-  outline: 2px solid #abaaff;
+  outline: 2px solid #82c1ec;
   outline-offset: 2px;
 }
 .refs > div {
@@ -358,7 +352,7 @@ main {
   position: absolute;
   top: 4px;
   left: 4px;
-  background: #494493;
+  background: #30678f;
   border-radius: 5px;
   padding: 0 5px;
 }
@@ -410,7 +404,7 @@ main {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(540px, 94vw);
-  background: #18191ff7;
+  background: #151b21fa;
   max-height: 92dvh;
   overflow: auto;
 }
@@ -422,7 +416,7 @@ main {
 }
 .detail {
   display: grid;
-  grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 20px;
 }
 .detail > img {
@@ -449,7 +443,7 @@ main {
   transform: translateX(-50%);
   bottom: 100px;
   z-index: 5000;
-  background: #313342;
+  background: #283844;
   padding: 12px 18px;
   border: 1px solid #ffffff23;
   border-radius: 14px;
@@ -461,7 +455,9 @@ input.search,
   max-width: 380px;
 }
 .masonry {
-  columns: 4;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   column-gap: 14px;
 }
 article {
@@ -473,7 +469,7 @@ article {
 article img {
   width: 100%;
   border-radius: 14px;
-  background: #181921;
+  background: #161c22;
 }
 article button {
   position: absolute;
@@ -493,9 +489,6 @@ progress {
   height: 5px;
 }
 @media (max-width: 1100px) {
-  .masonry {
-    columns: 3;
-  }
   .top {
     padding: 0 2vw;
   }
