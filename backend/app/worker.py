@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from .database import engine, get, images, insert, now, tasks
 from .schemas import Job
 from .services.render import render
+from .services.upscale import upscale
 from .storage.library import record, register
 
 lock = threading.RLock()
@@ -32,9 +33,8 @@ def validate(c, params):
             raise HTTPException(409, "参考图已删除")
 
 
-def enqueue(job):
+def enqueue(p):
     with lock:
-        p = job.model_dump(mode="json")
         with engine.begin() as c:
             validate(c, p)
             id = insert(c, tasks, parameters=p, status="queued")
@@ -83,20 +83,31 @@ def run():
                     started_at=row.started_at or now(),
                     message="准备中",
                 )
-            job = Job.model_validate(row.parameters)
+            params = row.parameters
+            hd = params["kind"] == "upscale"
 
             def notify(message, prompt="", id=id, stop=stop):
                 live[id] = prompt
                 if not stop.is_set():
                     update(id, message=message)
 
-            result = render(job, row.completed, stop, notify, cache.setdefault(id, {}))
+            result = (
+                upscale(params, stop, notify)
+                if hd
+                else render(
+                    Job.model_validate(params),
+                    row.completed,
+                    stop,
+                    notify,
+                    cache.setdefault(id, {}),
+                )
+            )
             with lock:
                 count = row.completed
                 if result:
                     path, params, info, names, elapsed = result
                     with engine.begin() as c:
-                        key = register(c, path, "generated")
+                        key = register(c, path, "upscaled" if hd else "generated")
                         record(c, key, params, info, id, elapsed, names)
                         count += 1
                         c.execute(
@@ -104,7 +115,7 @@ def run():
                             .where(tasks.c.id == id)
                             .values(completed=count)
                         )
-                if job.limit and count >= job.limit:
+                if params["limit"] and count >= params["limit"]:
                     state = "done"
                 elif stop.is_set():
                     state = "cancelled"

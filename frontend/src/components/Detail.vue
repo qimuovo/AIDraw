@@ -3,6 +3,7 @@ import { computed, nextTick } from "vue";
 import { Trash2, ImagePlus } from "lucide-vue-next";
 import { useStudio, img, api } from "../store";
 import Modal from "./Modal.vue";
+import Upscale from "./Upscale.vue";
 import Actions from "./Actions.vue";
 import { zoom } from "../zoom";
 const s = useStudio(),
@@ -40,6 +41,20 @@ async function remove() {
           >{{ p.width }} × {{ p.height }} ·
           {{ p.created_at.slice(0, 19).replace("T", " ") }}</small
         >
+        <div v-if="p.upscale" class="line">
+          <small
+            >Real-ESRGAN x4plus ·
+            {{ (p.upscale.duration_ms / 1000).toFixed(1) }} 秒</small
+          >
+          <button
+            v-if="p.upscale.source_id"
+            @click="s.open(p.upscale.source_id)"
+          >
+            查看原图
+          </button>
+          <small v-else>原图已删除</small>
+        </div>
+        <Upscale :key="p.id" :p="p" />
         <template v-if="g"
           ><h3>生成提示词</h3>
           <p class="prompt">{{ g.prompt }}</p>

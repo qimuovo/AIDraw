@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 from sqlalchemy import func, or_, select
 
 from . import worker
+from .services.upscale import Target, parameters
 from .config import THUMB, UPLOAD
 from .database import engine, gens, get, images, refs, tasks
 from .storage.library import register, safe
@@ -82,8 +83,20 @@ def detail(id: int):
                     .order_by(refs.c.position)
                 )
             )
-            data["generation"] = dict(g, parameters=params)
+            if g.kind == "upscale":
+                data["upscale"] = dict(
+                    source_id=params["references"][0], duration_ms=g.duration_ms
+                )
+            else:
+                data["generation"] = dict(g, parameters=params)
         return data
+
+
+@router.post("/images/{id}/upscale")
+def enlarge(id: int, target: Target):
+    with engine.connect() as c:
+        params = parameters(image(c, id), target)
+    return {"id": worker.enqueue(params)}
 
 
 @router.post("/uploads")

@@ -19,9 +19,9 @@ def prompt_context(keywords):
     recent, used = deque(maxlen=2), set()
     with engine.connect() as c:
         for k, p, b in c.execute(
-            select(gens.c.keywords, gens.c.prompt, gens.c.base_prompt).order_by(
-                gens.c.id
-            )
+            select(gens.c.keywords, gens.c.prompt, gens.c.base_prompt)
+            .where(gens.c.kind != "upscale")
+            .order_by(gens.c.id)
         ):
             used.update([prompt_key(p), prompt_key(b or p)])
             if keyword_key(k or "") == group:

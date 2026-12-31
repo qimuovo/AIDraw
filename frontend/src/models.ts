@@ -22,6 +22,8 @@ export interface Book {
   colors: string[];
 }
 export interface Task {
+  result_id?: number;
+  upscale_source?: number;
   id: number;
   status: string;
   message: string;
@@ -39,6 +41,7 @@ export interface Picture {
   favorite: boolean;
   created_at: string;
   source: string;
+  upscale?: { source_id: number | null; duration_ms: number };
   generation?: {
     parameters: Draft & { cards?: Record<string, string> };
     prompt: string;

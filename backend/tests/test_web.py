@@ -131,3 +131,49 @@ def test_graph(client):
     assert edit_graph("test", 1, None, ["a", "b"])[0]["5"]["inputs"][
         "images.image_2"
     ] == ["18", 0]
+
+
+def test_upscale(client, monkeypatch):
+    from pathlib import Path
+    from app.services import upscale
+    from app import worker
+    from app.config import OUTPUT
+
+    assert upscale.dimensions(1440, 2560, 3840) == [2160, 3840]
+    with pytest.raises(ValueError):
+        upscale.dimensions(100, 100, 401)
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 80), "blue").save(buf, "PNG")
+    original = client.post(
+        "uploads", files={"file": ("test.png", buf.getvalue())}
+    ).json()["id"]
+    url = f"images/{original}"
+    monkeypatch.setattr(upscale, "WEIGHTS", Path(__file__))
+    monkeypatch.setattr(upscale, "PYTHON", upscale.WEIGHTS)
+
+    def fake(params, stop, notify):
+        path = OUTPUT / (uuid4().hex + ".png")
+        path.parent.mkdir(exist_ok=True)
+        Image.new("RGB", params["size"]).save(path)
+        return (
+            path,
+            params,
+            dict(keywords=params["keywords"], prompt="", seed="", prompt_id=path.stem),
+            [],
+            1,
+        )
+
+    monkeypatch.setattr(worker, "upscale", fake)
+    assert client.post(url + "/upscale", json={"long_edge": 100}).status_code == 422
+    task = client.post(url + "/upscale", json={"long_edge": 240}).json()["id"]
+    worker.pending.join()
+    row = next(r for r in client.get("tasks").json() if r["id"] == task)
+    assert row["status"] == "done"
+    item = client.get("history?kind=upscale").json()["items"][0]
+    assert item["id"] == row["result_id"] and item["height"] == 160
+    detail = "history/" + str(item["id"])
+    assert client.get(detail).json()["upscale"]["source_id"] == original
+    assert client.get(url).content
+    client.delete(url).raise_for_status()
+    assert client.get(detail).json()["upscale"]["source_id"] is None
+    assert client.get("images/" + str(item["id"])).is_success

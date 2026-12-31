@@ -68,9 +68,7 @@ export const useStudio = defineStore("studio", () => {
     book.value = b.data;
     tasks.value = t.data;
     const before = recent.value[0]?.id;
-    recent.value = h.data.items.filter(
-      (p: Picture) => p.source === "generated",
-    );
+    recent.value = h.data.items;
     if (first && !localStorage.getItem(key))
       draft.value.loras = copy(book.value.loras);
     first = false;

@@ -39,6 +39,7 @@ const labels: Record<string, string> = {
           继续
         </button>
       </div>
+      <button v-if="t.result_id" @click="s.open(t.result_id)">查看高清图</button>
       <progress v-if="t.limit" :max="t.limit" :value="t.completed" /><small
         v-if="t.message"
         >{{ t.message }}</small

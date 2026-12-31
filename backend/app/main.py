@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import catalog, media, worker
 from .config import COMFY, OLLAMA, ROOT
-from .database import engine, tasks
+from .database import engine, tasks, gens
 from .migrate import migrate
 from .schemas import Job
 from .services.http_client import request
@@ -75,6 +75,10 @@ def listing():
             dict(
                 id=r.id,
                 status=r.status,
+                result_id=r.result_id,
+                upscale_source=r.parameters["references"][0]
+                if r.parameters["kind"] == "upscale"
+                else None,
                 keywords=r.parameters["keywords"],
                 limit=r.parameters["limit"],
                 completed=r.completed,
@@ -84,6 +88,10 @@ def listing():
             )
             for r in c.execute(
                 tasks.select()
+                .outerjoin(
+                    gens, (gens.c.task_id == tasks.c.id) & (gens.c.kind == "upscale")
+                )
+                .add_columns(gens.c.image_id.label("result_id"))
                 .order_by(
                     tasks.c.finished_at.is_not(None),
                     tasks.c.status == "queued",
@@ -96,7 +104,7 @@ def listing():
 
 @api.post("/tasks")
 def submit(job: Job):
-    return {"id": worker.enqueue(job)}
+    return {"id": worker.enqueue(job.model_dump(mode="json"))}
 
 
 @api.post("/tasks/{id}/{action}")

@@ -129,6 +129,7 @@ onUnmounted(() => {
         <option value="">全部作品</option>
         <option value="text">文生图</option>
         <option value="edit">图生图</option>
+        <option value="upscale">高清放大</option>
         <option value="uploaded">上传的图片</option></select
       ><button :class="{ on: favorite }" @click="favorite = !favorite">
         <Heart />收藏</button
